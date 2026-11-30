@@ -1,7 +1,7 @@
 /* Rueda de Sol — suivi des élèves. Une seule page, rendue en JS sans dépendance. */
 'use strict';
 /* ---------- Référentiels ---------- */
-const APP_VERSION='1.8.0';
+const APP_VERSION='1.9.0';
 const SCRIPT_BASE=document.currentScript?document.currentScript.src:location.href;
 const TODAY = new Date(); TODAY.setHours(12,0,0,0);
 const isoDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -47,11 +47,19 @@ const SKILLS = [
   ['jeu','malicia','Malícia',6,0,7],['jeu','conduire',"Conduire le jeu d'un débutant",6,0,7],['jeu','contre','Contre-attaquer au bon moment',6,0,7],
   ['jeu','sautes','Séries avec coups de pied sautés',8],['jeu','chamada','Chamada',8],
   ['jeu','diriger','Diriger une roda : ordre des jeux, énergie, fin',8],['jeu','calmer','Calmer un jeu qui dérape',8],
-  ['mus','coro','Répondre aux chœurs simples',0],
-  ['mus','pandeiro','Pandeiro',1],['mus','agogo','Agogô / reco-reco',1],['mus','t_sbg','Toque São Bento Grande',1],
-  ['mus','gunga','Berimbau gunga',2],['mus','atabaque','Atabaque',2],['mus','t_angola','Toque Angola',2],
-  ['mus','medio','Berimbau médio',3],['mus','t_benguela','Toque Benguela',3],['mus','corridos','Chanter un corrido en soliste',3],
-  ['mus','viola','Berimbau viola',4],['mus','t_iuna','Toque Iúna',5],['mus','ladainha','Chanter une ladainha',5],
+  // Musique, par paliers : débutants-blanche, rouge-orange, jaune-verte, bleue-indigo, violette
+  ['mus','coro','Répondre aux chœurs simples',0,0,1],['mus','instr','Connaître les noms des instruments',0,0,1],
+  ['mus','pandeiro','Débuter au pandeiro',2,0,3],['mus','partsber','Connaître les parties du berimbau',2,0,3],
+  ['mus','typesber','Connaître les trois types de berimbau',2,0,3],['mus','corridos','Chanter au moins une chanson simple en solo',2,0,3],
+  ['mus','t_sbg','Toque São Bento Grande au berimbau',2,0,3],
+  ['mus','pandchant','Chanter en jouant du pandeiro',4,0,5],['mus','chansons','Connaître plusieurs chansons',4,0,5],
+  ['mus','chantroda','Chanter au moins une chanson simple en roda',4,0,5],['mus','t_sbp','Toque São Bento Pequeno',4,0,5],
+  ['mus','berimbaus','Jouer gunga, médio et viola dans la bateria',6,0,7],['mus','t_angben','Toques Angola et Benguela au berimbau',6,0,7],
+  ['mus','atabaque',"Jouer de l'atabaque",6,0,7],['mus','agogo',"Jouer de l'agogô et du reco-reco",6,0,7],
+  ['mus','armer','Armer et accorder un berimbau',6,0,7],['mus','mener','Mener plusieurs corridos en soliste dans la roda',6,0,7],
+  ['mus','t_iuna','Toque Iúna',8],['mus','ladainha','Chanter une ladainha',8],
+  ['mus','bateria','Diriger la bateria depuis le gunga : toque, rythme, fin de la roda',8],['mus','improv','Improviser des couplets',8],
+  ['mus','fabriquer','Fabriquer ou réparer un berimbau',8],['mus','transm','Apprendre un toque à un débutant',8],
   ['cult','salut','Saluer et respecter le pied du berimbau',0],['cult','port','Vocabulaire portugais de base',0],
   ['cult','hist','Histoire de la capoeira',1],['cult','mestres','Mestre Bimba et Mestre Pastinha',2],
   ['cult','rituels','Rituels de la roda',3],['cult','trad','Comprendre les cantigas',4],
@@ -65,7 +73,7 @@ const SKILLS = [
   ['contrib','transmission','Animer une partie du cours',0],
   ['contrib','events','Participer aux événements (France ou étranger)',0],
 ].map(([p,id,name,c,opt,c2])=>Object.assign({p,id,name,c,opt:!!opt},c2!=null?{c2}:{}));
-const REF_V=3; // version du référentiel par défaut (migration dans applyState)
+const REF_V=4; // version du référentiel par défaut (migration dans applyState)
 const DEFAULT_SKILLS = JSON.parse(JSON.stringify(SKILLS));
 const S = Object.fromEntries(SKILLS.map(s=>[s.id,s]));
 const LEVELS_C = ['Pas encore','Parfois','Souvent','Pilier'];
@@ -331,13 +339,15 @@ function nextTraining(strictlyAfter){
 }
 /* Mises à jour du référentiel par défaut. Les compétences ajoutées à la main sont gardées ;
    les niveaux notés suivent quand une compétence garde son identifiant, est fusionnée ou renommée.
-   v2 (nov. 2026) : mouvements par paliers et nouvelle contribution. v3 (nov. 2026) : jeu et roda par paliers. */
+   v2 (nov. 2026) : mouvements par paliers et nouvelle contribution. v3 (nov. 2026) : jeu et roda par paliers.
+   v4 (déc. 2026) : musique par paliers. */
 const REF_STEPS={
   2:{pillars:['mouv','contrib'],old:['ginga','esq','cocor','negativa','mlf','au','bencao','armada','queix','role','martelo','mlc','cab','bananeira','rast','macaco',
-    'accueil','entraide','orga','instru','transmission','vie']},
+    'accueil','entraide','orga','instru','transmission','vie'],map:{cocor:'esq',instru:'seance',vie:'events'}},
   3:{pillars:['jeu'],old:['palmas','roda','s1','regional','s2','angola','s3','chamada','s4','malicia']},
+  4:{pillars:['mus'],old:['coro','pandeiro','agogo','t_sbg','gunga','atabaque','t_angola','medio','t_benguela','corridos','viola','t_iuna','ladainha'],
+    map:{t_angola:'t_angben',t_benguela:'t_angben',gunga:'berimbaus',medio:'berimbaus',viola:'berimbaus'}},
 };
-const REF_MAP={cocor:'esq',instru:'seance',vie:'events'};
 function migrateRef(people,from){
   const steps=Object.entries(REF_STEPS).filter(([v])=>+v>from).map(([,x])=>x);
   const pills=[...new Set(steps.flatMap(x=>x.pillars))], old=new Set(steps.flatMap(x=>x.old));
@@ -346,7 +356,7 @@ function migrateRef(people,from){
   const rest=keep.filter(s=>!fresh.some(f=>f.id===s.id));
   const ordered=PILLARS.flatMap(p=>[...fresh.filter(s=>s.p===p.id),...rest.filter(s=>s.p===p.id)]);
   SKILLS.splice(0,SKILLS.length,...ordered,...rest.filter(s=>!P[s.p]));
-  if(from>=2) return;
+  const REF_MAP=Object.assign({},...steps.map(x=>x.map||{}));
   people.forEach(x=>{
     const lv=x.levels||{};
     Object.entries(REF_MAP).forEach(([a,b])=>{ if(lv[a]>(lv[b]||0)){ lv[b]=lv[a]; if(x.since&&x.since[a]) x.since[b]=x.since[a]; } delete lv[a]; if(x.since) delete x.since[a]; });
@@ -564,9 +574,9 @@ function radar(st){
 
 /* ---------- État de navigation ---------- */
 let heroOpen=true;
-let refOpen=new Set(['contrib','c0']);
+let refOpen=new Set(['p-contrib']);
 document.addEventListener('toggle',e=>{const t=e.target;if(t.id==='hero-acc')heroOpen=t.open;const k=t.dataset&&t.dataset.k;if(k)t.open?refOpen.add(k):refOpen.delete(k)},true);
-let view={name:'home'}; let tab='home'; let filter=''; let skillsTab='ref';
+let view={name:'home'}; let tab='home'; let filter=''; let skillsTab='ref'; let refBy='bloc';
 function focusKey(el){
   if(!el||el===document.body||!el.closest||!el.closest('#view,#tabs')) return null;
   if(el.tagName==='H1') return '#view h1';
@@ -852,19 +862,28 @@ function evaluate(){
   <div class="btns"><button class="btn" data-act="go" data-to="home">Passer</button><button class="btn primary" data-act="evaldone">Terminer</button></div>`;
 }
 
+/* Nom d'un palier de cordes, de c à c2 (0 = débutants). */
+function tierLabel(c,c2){const n=i=>CORDAS[i].name.toLowerCase();
+  if(c2<=c) return c===0?'Débutants':'Corde '+n(c);
+  return c===0?`Débutants et corde ${n(c2)}`:`Cordes ${n(c)} et ${n(c2)}`;}
 function skillsPage(){
   const seg=`<div class="seg" role="group" aria-label="Affichage"><button aria-pressed="${skillsTab==='ref'}" class="${skillsTab==='ref'?'on':''}" data-act="seg" data-v="ref">Référentiel</button><button aria-pressed="${skillsTab==='cordas'}" class="${skillsTab==='cordas'?'on':''}" data-act="seg" data-v="cordas">Cordes</button></div>`;
   if(skillsTab==='ref') return `<h1>Compétences</h1>${seg}
-    <p class="muted" style="margin:0;font-size:0.875rem">Chaque corde a son référentiel, qui sert de repère et ne bloque pas le passage. Touche une compétence pour la renommer, la déplacer ou la supprimer. La barre montre la part des élèves concernés au niveau « Acquis » (« Souvent » pour la contribution).</p>
-    <details class="card lvl" data-k="contrib"${refOpen.has('contrib')?' open':''}><summary class="row"><span class="row" style="gap:10px;flex:1;min-width:0"><i class="dot" style="background:var(--p-contrib);width:12px;height:12px"></i><span class="stack" style="gap:0"><b>Contribution au groupe</b><span class="muted" style="font-size:0.8125rem">Tous niveaux, compte autant que la technique</span></span></span></summary>
-      ${SKILLS.filter(s=>s.p==='contrib').map(s=>{const n=students.filter(st=>st.levels[s.id]>=2).length;return `<div class="skillrow"><button class="skbtn" data-act="skedit" data-id="${s.id}">${esc(s.name)}<span class="pen" aria-hidden="true">✎</span></button><div class="progress" style="width:70px;flex:none"><span style="width:${100*n/students.length}%;background:var(--p-contrib)"></span></div><span class="muted num" style="font-size:0.8125rem;min-width:2.75rem;text-align:right;white-space:nowrap">${n}/${students.length}</span></div>`}).join('')}
-      <button class="btn ghost" style="align-self:flex-start" data-act="skedit" data-p="contrib">+ Ajouter une contribution</button>
-    </details>
-    ${CORDAS.map((k,i)=>{const sk=SKILLS.filter(s=>s.c===i&&s.p!=='contrib');if(i>8)return '';const concern=students.filter(st=>st.corda>=i);
-      return `<details class="card lvl" data-k="c${i}"${refOpen.has('c'+i)?' open':''}><summary class="row"><span class="row grow" style="gap:10px;flex:1;min-width:0">${cordaEl(i)}<span class="stack" style="gap:0"><b>${i===0?'Débutant':'Corde '+k.name.toLowerCase()}</b><span class="muted" style="font-size:0.8125rem">${i===0?'Sans corde, vers la blanche':'Vers la corde '+CORDAS[i+1].name.toLowerCase()}</span></span></span><span class="muted num" style="font-size:0.8125rem">${sk.length} compétences</span></summary>
-      ${PILLARS.filter(p=>sk.some(s=>s.p===p.id)).map(p=>`<div class="stack" style="gap:0"><span class="eyebrow row" style="gap:6px;padding-top:4px"><i class="dot" style="background:${p.color}"></i>${p.name}${(()=>{const c2=Math.max(...sk.filter(s=>s.p===p.id).map(s=>s.c2??s.c));return c2>i?(i===0?' · débutants et corde blanche':` · cordes ${k.name.toLowerCase()} et ${CORDAS[c2].name.toLowerCase()}`):''})()}</span>${sk.filter(s=>s.p===p.id).map(s=>{const n=concern.filter(st=>st.levels[s.id]>=2).length;return `<div class="skillrow"><button class="skbtn" data-act="skedit" data-id="${s.id}">${esc(s.name)}${s.opt?' <span class="pill warn" style="font-size:0.75rem">Facultatif</span>':''}<span class="pen" aria-hidden="true">✎</span></button><div class="progress" style="width:70px;flex:none"><span style="width:${concern.length?100*n/concern.length:0}%;background:${p.color}"></span></div><span class="muted num" style="font-size:0.8125rem;min-width:2.75rem;text-align:right;white-space:nowrap">${n}/${concern.length}</span></div>`}).join('')}</div>`).join('')}
+    <p class="muted" style="margin:0;font-size:0.875rem">${refBy==='bloc'?'Rangées par bloc, puis par palier de cordes.':'Ce que chaque corde travaille ; un palier de deux cordes apparaît dans les deux. La contribution vaut pour tous les niveaux.'} Les compétences servent de repère et ne bloquent pas le passage. Touche une compétence pour la renommer, la déplacer ou la supprimer. La barre montre la part des élèves concernés au niveau « Acquis » (« Souvent » pour la contribution).</p>
+    <div class="seg" role="group" aria-label="Ranger par"><button aria-pressed="${refBy==='bloc'}" class="${refBy==='bloc'?'on':''}" data-act="refby" data-v="bloc">Par bloc</button><button aria-pressed="${refBy==='corde'}" class="${refBy==='corde'?'on':''}" data-act="refby" data-v="corde">Par corde</button></div>
+    ${refBy==='corde'?CORDAS.slice(0,9).map((k,i)=>{const sk=SKILLS.filter(s=>s.p!=='contrib'&&s.c<=i&&i<=(s.c2??s.c));const concern=students.filter(st=>st.corda>=i);
+      return `<details class="card lvl" data-k="c${i}"${refOpen.has('c'+i)?' open':''}><summary class="row"><span class="row grow" style="gap:10px;flex:1;min-width:0">${cordaEl(i)}<span class="stack" style="gap:0"><b>${i===0?'Débutants':'Corde '+k.name.toLowerCase()}</b><span class="muted" style="font-size:0.8125rem">${i===0?'Sans corde, vers la blanche':'Vers la corde '+CORDAS[i+1].name.toLowerCase()}</span></span></span><span class="muted num" style="font-size:0.8125rem">${sk.length} compétence${sk.length>1?'s':''}</span></summary>
+      ${SPILL.filter(p=>sk.some(s=>s.p===p.id)).map(p=>{const ps=sk.filter(s=>s.p===p.id);const t=ps[0];return `<div class="stack" style="gap:0"><span class="eyebrow row" style="gap:6px;padding-top:6px"><i class="dot" style="background:${p.color}"></i>${p.name}${(t.c2??t.c)>t.c?' · '+tierLabel(t.c,t.c2).toLowerCase():''}</span>${ps.map(s=>{const n=concern.filter(st=>st.levels[s.id]>=2).length;return `<div class="skillrow"><button class="skbtn" data-act="skedit" data-id="${s.id}">${esc(s.name)}${s.opt?' <span class="pill warn" style="font-size:0.75rem">Facultatif</span>':''}<span class="pen" aria-hidden="true">✎</span></button><div class="progress" style="width:70px;flex:none"><span style="width:${concern.length?100*n/concern.length:0}%;background:${p.color}"></span></div><span class="muted num" style="font-size:0.8125rem;min-width:2.75rem;text-align:right;white-space:nowrap">${n}/${concern.length}</span></div>`}).join('')}</div>`}).join('')}
       ${sk.length?'':'<span class="muted" style="font-size:0.8125rem">Aucune compétence pour l\'instant.</span>'}
-      <button class="btn ghost" style="align-self:flex-start" data-act="skedit" data-c="${i}">+ Ajouter à ce niveau</button>
+      <button class="btn ghost" style="align-self:flex-start" data-act="skedit" data-c="${i}">+ Ajouter à cette corde</button>
+      </details>`}).join(''):[P.contrib,...SPILL].map(p=>{const sk=SKILLS.filter(s=>s.p===p.id);const contrib=p.id==='contrib';
+      const tiers=[];sk.forEach(s=>{const key=contrib?'all':s.c+'-'+(s.c2??s.c);let t=tiers.find(x=>x.key===key);if(!t)tiers.push(t={key,c:s.c,c2:s.c2??s.c,sk:[]});t.sk.push(s)});
+      tiers.sort((a,b)=>a.c-b.c||a.c2-b.c2);
+      return `<details class="card lvl" data-k="p-${p.id}"${refOpen.has('p-'+p.id)?' open':''}><summary class="row"><span class="row" style="gap:10px;flex:1;min-width:0"><i class="dot" style="background:${p.color};width:12px;height:12px"></i><span class="stack" style="gap:0"><b>${contrib?'Contribution au groupe':p.name}</b>${contrib?'<span class="muted" style="font-size:0.8125rem">Tous niveaux, compte autant que la technique</span>':''}</span></span><span class="muted num" style="font-size:0.8125rem">${sk.length} compétence${sk.length>1?'s':''}</span></summary>
+      ${tiers.map(t=>{const concern=contrib?students:students.filter(st=>st.corda>=t.c);
+        return `<div class="stack" style="gap:0">${contrib?'':`<span class="eyebrow row" style="gap:6px;padding-top:6px">${cordaEl(t.c,1)}${tierLabel(t.c,t.c2)}</span>`}${t.sk.map(s=>{const n=concern.filter(st=>st.levels[s.id]>=2).length;return `<div class="skillrow"><button class="skbtn" data-act="skedit" data-id="${s.id}">${esc(s.name)}${s.opt?' <span class="pill warn" style="font-size:0.75rem">Facultatif</span>':''}<span class="pen" aria-hidden="true">✎</span></button><div class="progress" style="width:70px;flex:none"><span style="width:${concern.length?100*n/concern.length:0}%;background:${p.color}"></span></div><span class="muted num" style="font-size:0.8125rem;min-width:2.75rem;text-align:right;white-space:nowrap">${n}/${concern.length}</span></div>`}).join('')}</div>`}).join('')}
+      ${sk.length?'':'<span class="muted" style="font-size:0.8125rem">Aucune compétence pour l\'instant.</span>'}
+      <button class="btn ghost" style="align-self:flex-start" data-act="skedit" data-p="${p.id}">+ Ajouter ${contrib?'une contribution':'une compétence'}</button>
       </details>`}).join('')}
     <button class="btn" data-act="skedit">+ Nouvelle compétence</button>`;
   return `<h1>Compétences</h1>${seg}
@@ -996,6 +1015,7 @@ document.addEventListener('click',e=>{
     case 'valid':{const s=sess(d.id);const was=s.done;s.present=[...appelSel];s.done=true;appelSel=null;if(was){toast(`Appel corrigé : ${s.present.length} présents`);draft=null;go('sessions');break}toast(`${s.present.length} présences enregistrées`);draft=null;go(s.date===TODAY_ISO?'home':'sessions');break}
     case 'evaldone': toast('Niveaux mis à jour'); go('home'); break;
     case 'seg': skillsTab=d.v; render(); break;
+    case 'refby': refBy=d.v; render(); break;
     case 'skedit': skillSheet(d.id,{p:d.p,c:d.c}); break;
     case 'skdel':{
       if(!d.step){t.dataset.step='1';t.textContent='Confirmer la suppression';t.classList.remove('ghost');t.classList.add('danger');break}
@@ -1043,7 +1063,7 @@ document.addEventListener('submit',e=>{
     const id=e.target.dataset.id;
     if(id){ if(S[id].c!==c) delete S[id].c2; Object.assign(S[id],{name,p,c,opt}); }
     else {const nid='k'+Date.now(), sk={p,id:nid,name,c,opt}; SKILLS.push(sk); S[nid]=sk; students.forEach(st=>st.levels[nid]=0);}
-    refOpen.add(p==='contrib'?'contrib':'c'+c);
+    refOpen.add('p-'+p);
     closeSheet(); toast(id?'Compétence modifiée':'Compétence ajoutée'); keep(); return}
   if(e.target.id==='contribform'){const st=byId(e.target.dataset.id);const text=document.getElementById('c-txt').value.trim();if(!text)return;
     st.contribs.push({date:document.getElementById('c-dt').value,text});closeSheet();toast('Contribution notée');keep();return}
