@@ -1,7 +1,7 @@
 /* Rueda de Sol — suivi des élèves. Une seule page, rendue en JS sans dépendance. */
 'use strict';
 /* ---------- Référentiels ---------- */
-const APP_VERSION='1.9.0';
+const APP_VERSION='1.10.0';
 const SCRIPT_BASE=document.currentScript?document.currentScript.src:location.href;
 const TODAY = new Date(); TODAY.setHours(12,0,0,0);
 const isoDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -60,9 +60,19 @@ const SKILLS = [
   ['mus','t_iuna','Toque Iúna',8],['mus','ladainha','Chanter une ladainha',8],
   ['mus','bateria','Diriger la bateria depuis le gunga : toque, rythme, fin de la roda',8],['mus','improv','Improviser des couplets',8],
   ['mus','fabriquer','Fabriquer ou réparer un berimbau',8],['mus','transm','Apprendre un toque à un débutant',8],
-  ['cult','salut','Saluer et respecter le pied du berimbau',0],['cult','port','Vocabulaire portugais de base',0],
-  ['cult','hist','Histoire de la capoeira',1],['cult','mestres','Mestre Bimba et Mestre Pastinha',2],
-  ['cult','rituels','Rituels de la roda',3],['cult','trad','Comprendre les cantigas',4],
+  // Culture, par paliers : débutants-blanche, rouge-orange, jaune-verte, bleue-indigo, violette
+  ['cult','asso',"Connaître le nom de l'association",0,0,1],['cult','groupe','Connaître le nom du groupe',0,0,1],
+  ['cult','montanha','Connaître Mestre Montanha',0,0,1],['cult','salut','Saluer et respecter le pied du berimbau',0,0,1],
+  ['cult','port','Vocabulaire portugais de base',0,0,1],['cult','cordes','Connaître les cordes du groupe et leur ordre',0,0,1],
+  ['cult','origines','Connaître les origines de la capoeira',2,0,3],['cult','mestresasso',"Connaître les principaux mestres de l'association",2,0,3],
+  ['cult','mestres','Connaître les principaux mestres de la capoeira',2,0,3],['cult','motsroda','Expliquer les mots de la roda : axé, mandinga, jogo, vadiação',2,0,3],
+  ['cult','hist',"Connaître l'histoire de la capoeira",4,0,5],['cult','rituels','Rituels de la roda',4,0,5],
+  ['cult','trad','Comprendre certaines cantigas',4,0,5],['cult','styles',"Situer Angola, Regional et Contemporânea dans l'histoire",4,0,5],
+  ['cult','lignee',"Connaître l'histoire du groupe et sa lignée",6,0,7],['cult','ladexp','Traduire et expliquer une ladainha',6,0,7],
+  ['cult','presenter','Présenter la capoeira à un public (démo, école, événement)',6,0,7],
+  ['cult','aujourdhui',"Connaître la capoeira aujourd'hui : patrimoine de l'UNESCO, grands groupes, pratique au Brésil",6,0,7],
+  ['cult','raconter',"Raconter l'histoire de la capoeira aux élèves",8],['cult','valeurs','Expliquer les valeurs et la philosophie du groupe',8],
+  ['cult','invite','Accueillir un mestre invité selon les usages',8],
   ['phys','soupl','Souplesse',0],['phys','gainage','Gainage',0],['phys','cardio','Endurance',1],
   // Contribution au groupe : valable à tous les niveaux
   ['contrib','accueil','Accueillir et héberger les visiteurs',0],
@@ -73,7 +83,7 @@ const SKILLS = [
   ['contrib','transmission','Animer une partie du cours',0],
   ['contrib','events','Participer aux événements (France ou étranger)',0],
 ].map(([p,id,name,c,opt,c2])=>Object.assign({p,id,name,c,opt:!!opt},c2!=null?{c2}:{}));
-const REF_V=4; // version du référentiel par défaut (migration dans applyState)
+const REF_V=5; // version du référentiel par défaut (migration dans applyState)
 const DEFAULT_SKILLS = JSON.parse(JSON.stringify(SKILLS));
 const S = Object.fromEntries(SKILLS.map(s=>[s.id,s]));
 const LEVELS_C = ['Pas encore','Parfois','Souvent','Pilier'];
@@ -256,7 +266,7 @@ const LIB=[
   {k:'angola',p:'jeu',title:'Jogo de Angola : chamada et malícia',min:20,skills:['angola','diffar','bas','chamada','malicia']},
   {k:'coups',p:'mouv',title:'Coups de pied tournants',min:20,skills:['dentrofora','queix','mlc','martelo','cp1','cp2','armada']},
   {k:'esquivas',p:'mouv',title:'Ginga, esquivas et déplacements',min:15,skills:['ginga','esq','delado','doppio']},
-  {k:'cult',p:'cult',title:'Culture : histoire, mestres, rituels',min:10,skills:['hist','mestres','rituels','port']},
+  {k:'cult',p:'cult',title:'Culture : histoire, mestres, rituels',min:10,skills:['origines','hist','mestres','mestresasso','montanha','rituels','trad','motsroda','styles','port']},
   {k:'soupl',p:'phys',title:'Souplesse et étirements',min:10,skills:['soupl']},
   {k:'libre',p:'mouv',title:'Bloc libre',min:15,skills:[]},
 ];
@@ -340,13 +350,14 @@ function nextTraining(strictlyAfter){
 /* Mises à jour du référentiel par défaut. Les compétences ajoutées à la main sont gardées ;
    les niveaux notés suivent quand une compétence garde son identifiant, est fusionnée ou renommée.
    v2 (nov. 2026) : mouvements par paliers et nouvelle contribution. v3 (nov. 2026) : jeu et roda par paliers.
-   v4 (déc. 2026) : musique par paliers. */
+   v4 (déc. 2026) : musique par paliers. v5 (déc. 2026) : culture par paliers. */
 const REF_STEPS={
   2:{pillars:['mouv','contrib'],old:['ginga','esq','cocor','negativa','mlf','au','bencao','armada','queix','role','martelo','mlc','cab','bananeira','rast','macaco',
     'accueil','entraide','orga','instru','transmission','vie'],map:{cocor:'esq',instru:'seance',vie:'events'}},
   3:{pillars:['jeu'],old:['palmas','roda','s1','regional','s2','angola','s3','chamada','s4','malicia']},
   4:{pillars:['mus'],old:['coro','pandeiro','agogo','t_sbg','gunga','atabaque','t_angola','medio','t_benguela','corridos','viola','t_iuna','ladainha'],
     map:{t_angola:'t_angben',t_benguela:'t_angben',gunga:'berimbaus',medio:'berimbaus',viola:'berimbaus'}},
+  5:{pillars:['cult'],old:['salut','port','hist','mestres','rituels','trad']},
 };
 function migrateRef(people,from){
   const steps=Object.entries(REF_STEPS).filter(([v])=>+v>from).map(([,x])=>x);
