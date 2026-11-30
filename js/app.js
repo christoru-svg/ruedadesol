@@ -1,7 +1,7 @@
 /* Rueda de Sol — suivi des élèves. Une seule page, rendue en JS sans dépendance. */
 'use strict';
 /* ---------- Référentiels ---------- */
-const APP_VERSION='1.11.1';
+const APP_VERSION='1.12.0';
 const SCRIPT_BASE=document.currentScript?document.currentScript.src:location.href;
 const TODAY = new Date(); TODAY.setHours(12,0,0,0);
 const isoDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -702,6 +702,28 @@ function studentsList(){
     <div class="stack" style="gap:0">${archived.map(s=>`<button class="li" data-act="student" data-id="${s.id}">${avatar(s)}<div class="grow"><div class="title">${esc(s.apelido)}</div><div class="sub">${esc(s.nom)}${s.statusNote?` · ${esc(s.statusNote)}`:''}</div></div></button>`).join('')}</div></details>`:''}`;
 }
 
+/* Fiche élève : niveaux par bloc. Barre des blocs collante en haut ; titres de palier collants sous elle.
+   Par défaut, seulement le palier de sa corde ; « Tout » montre aussi les paliers précédents. */
+let stBloc='mouv', stScope='corde';
+function skillPanel(st){
+  const blocs=[...SPILL,P.contrib], p=P[stBloc]||SPILL[0], contrib=p.id==='contrib';
+  const covers=s=>contrib||(s.c<=st.corda&&st.corda<=(s.c2??s.c));
+  const all=SKILLS.filter(s=>s.p===p.id&&s.c<=st.corda), sk=stScope==='corde'?all.filter(covers):all;
+  const later=SKILLS.filter(s=>s.p===p.id&&s.c>st.corda).length;
+  const groups=[];sk.forEach(s=>{const key=contrib?'all':s.c+'-'+(s.c2??s.c);let g=groups.find(x=>x.key===key);if(!g)groups.push(g={key,c:s.c,c2:s.c2??s.c,sk:[]});g.sk.push(s)});
+  groups.sort((a,b)=>b.c-a.c);
+  return `<div id="stk-anchor"></div><div class="stk" id="stk"><div class="chips" role="tablist" aria-label="Bloc de compétences">${blocs.map(b=>{const n=SKILLS.filter(s=>s.p===b.id&&(b.id==='contrib'||(s.c<=st.corda&&st.corda<=(s.c2??s.c)))).length;
+      return `<button class="chip${b.id===p.id?' on':''}" role="tab" aria-selected="${b.id===p.id}" data-act="stbloc" data-v="${b.id}"><i class="dot" style="background:${b.color}"></i>${b.id==='contrib'?'Contribution':b.name}<span class="num">${n}</span></button>`}).join('')}</div></div>
+  <section class="card skpanel">
+    <div class="row between" style="gap:10px"><span class="muted num" style="font-size:.8125rem">${sk.length} compétence${sk.length>1?'s':''} · moyenne ${pillarAvg(st,p.id).toFixed(1)} / 3</span>
+    ${contrib?'':`<div class="seg mini" role="group" aria-label="Paliers affichés"><button class="${stScope==='corde'?'on':''}" aria-pressed="${stScope==='corde'}" data-act="stscope" data-v="corde">Sa corde</button><button class="${stScope==='tout'?'on':''}" aria-pressed="${stScope==='tout'}" data-act="stscope" data-v="tout">Tout</button></div>`}</div>
+    ${groups.map(g=>{const acq=g.sk.filter(s=>st.levels[s.id]>=2).length;return `<div class="skgroup">${contrib?'':`<div class="stk-sub">${cordaEl(g.c,1)}<b class="tl">${tierLabel(g.c,g.c2)}</b>${stScope==='tout'&&covers(g.sk[0])?'<span class="pill ok">Sa corde</span>':''}<span class="muted num" style="margin-left:auto;white-space:nowrap" title="Acquis">${acq}/${g.sk.length}</span></div>`}
+      ${g.sk.map(s=>`<div class="skillrow"><span class="name">${esc(s.name)}${s.opt?' <span class="pill warn" style="font-size:0.75rem">Facultatif</span>':''}<span class="lvname">${lvInfo(st,s.id)}</span></span>${levelBtns(st.id,s.id,st.levels[s.id])}</div>`).join('')}</div>`}).join('')}
+    ${sk.length?'':'<span class="muted" style="font-size:.875rem">Aucune compétence à ce niveau.</span>'}
+    ${later?`<span class="muted" style="font-size:0.8125rem">${later} compétence${later>1?'s':''} à venir avec les cordes suivantes</span>`:''}
+    ${contrib?journal(st):''}
+  </section>`;
+}
 function studentPage(){
   const st=byId(view.id); const r=readiness(st); const rt=rate(st); const l=lastSeen(st);
   return `
@@ -731,10 +753,7 @@ function studentPage(){
     </div>
     ${r.ref.length>r.acq.length?`<div class="muted" style="font-size:0.8125rem">À accompagner : ${r.ref.filter(s=>st.levels[s.id]<2).map(s=>esc(s.name)).join(', ')}</div>`:''}
   </section>`:''}
-  ${[...PILLARS.slice(-1),...SPILL].map(p=>{const sk=SKILLS.filter(s=>s.p===p.id&&s.c<=st.corda);const later=SKILLS.filter(s=>s.p===p.id&&s.c>st.corda).length;
-    return `<details class="card lvl" data-k="st-${p.id}"${refOpen.has('st-'+p.id)?' open':''}><summary class="row"><h2 class="row" style="gap:8px;flex:1;min-width:0"><i class="dot" style="background:${p.color};width:10px;height:10px"></i>${p.name}</h2><span class="muted num" style="font-size:0.8125rem">${sk.length} · ${pillarAvg(st,p.id).toFixed(1)} / 3</span></summary>
-    <div>${sk.map(s=>`<div class="skillrow">${s.p==='contrib'?'':cordaEl(s.c,1)}<span class="name">${esc(s.name)}${s.opt?' <span class="pill warn" style="font-size:0.75rem">Facultatif</span>':''}<span class="lvname">${lvInfo(st,s.id)}</span></span>${levelBtns(st.id,s.id,st.levels[s.id])}</div>`).join('')}</div>
-    ${later?`<span class="muted" style="font-size:0.8125rem">${later} compétence${later>1?'s':''} à venir avec les cordes suivantes</span>`:''}${p.id==='contrib'?journal(st):''}</details>`}).join('')}
+  ${skillPanel(st)}
   ${(()=>{const h=st.lvlHist.filter(x=>S[x.sk]).slice().reverse();return `<section class="card"><div class="row between"><h2>Progression</h2><span class="muted" style="font-size:0.8125rem">Changements de niveau datés</span></div>
     ${h.length?`<div class="stack" style="gap:8px">${h.slice(0,6).map(x=>`<div class="row" style="gap:10px;align-items:flex-start;font-size:0.875rem"><span class="muted num" style="font-size:0.8125rem;min-width:3.75rem;white-space:nowrap;flex:none;padding-top:2px">${fmt(x.date)}</span><span style="min-width:0"><i class="dot" style="background:${P[S[x.sk].p].color};display:inline-block;margin-right:6px"></i>${esc(S[x.sk].name)} : ${lvLabel(x.sk,x.from)} → <b>${lvLabel(x.sk,x.to)}</b></span></div>`).join('')}</div>${h.length>6?`<span class="muted" style="font-size:0.8125rem">et ${h.length-6} changement${h.length-6>1?'s':''} plus ancien${h.length-6>1?'s':''}</span>`:''}`:`<span class="muted" style="font-size:0.8125rem">Aucun changement de niveau noté pour l'instant.</span>`}
   </section>`})()}
@@ -1023,6 +1042,7 @@ document.addEventListener('click',e=>{
     case 'stedit': studentSheet(d.id); break;
     case 'bat': batizadoSheet(d.id); break;
     case 'contrib': contribSheet(d.id); break;
+    case 'stbloc': case 'stscope':{ if(a==='stbloc') stBloc=d.v; else stScope=d.v; render(); const anc=document.getElementById('stk-anchor'); if(anc){const y=anc.getBoundingClientRect().top+window.scrollY; if(window.scrollY>y) window.scrollTo(0,y);} break}
     case 'lvl':{const st=byId(d.st); setLevel(st,d.sk,+d.l); const y=window.scrollY; render(); window.scrollTo(0,y); break}
     case 'edit': draft=null; go('edit',{id:d.id}); tab='sessions'; render(); break;
     case 'new':{const id='n'+Date.now();sessions.push({id,date:sessions.some(s=>s.date===TODAY_ISO)?nextTraining(true):nextTraining(false),time:settings.time,done:false,present:[],blocks:fixedBlocks()});draft=null;go('edit',{id});tab='sessions';render();break}
