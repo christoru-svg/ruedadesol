@@ -1,7 +1,7 @@
 /* Rueda de Sol — suivi des élèves. Une seule page, rendue en JS sans dépendance. */
 'use strict';
 /* ---------- Référentiels ---------- */
-const APP_VERSION='1.7.1';
+const APP_VERSION='1.8.0';
 const SCRIPT_BASE=document.currentScript?document.currentScript.src:location.href;
 const TODAY = new Date(); TODAY.setHours(12,0,0,0);
 const isoDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -30,11 +30,23 @@ const SKILLS = [
   ['mouv','marchao','Martelo no chão',4,1,5],['mouv','queda','Queda de rins',4,1,5],['mouv','armada','Armada',4,1,5],
   ['mouv','au1in',"Aú d'une main, main intérieure",6,1,7],['mouv','corta','Corta-capim',6,1,7],['mouv','banchao','Bananeira no chão',6,1,7],
   ['mouv','macaco','Macaco',8,1],['mouv','au1out',"Aú d'une main, main extérieure",8,1],
-  ['jeu','palmas','Battre des mains en rythme dans la roda',0],['jeu','roda','Entrer et sortir de la roda',0],
-  ['jeu','s1','Série 1 du groupe',1],['jeu','regional','Jogo de Regional',1],
-  ['jeu','s2','Série 2 du groupe',2],['jeu','angola','Jogo de Angola',2],
-  ['jeu','s3','Série 3 du groupe',3],['jeu','chamada','Chamada (Angola)',3],
-  ['jeu','s4','Série 4 du groupe',4],['jeu','malicia','Malícia',4],
+  // Jeu et roda, par paliers : débutants, blanche-rouge, orange-verte, bleue-indigo, violette
+  ['jeu','palmas','Battre des mains en rythme',0],['jeu','roda','Entrer et sortir de la roda en binôme',0],['jeu','s1','Série 1 du groupe',0],
+  ['jeu','esqsens','Savoir esquiver dans le bon sens',0],['jeu','gingajeu','Garder la ginga pendant tout le jeu',0],
+  ['jeu','regard','Garder le regard sur son partenaire',0],['jeu','vitesse','Jouer à la vitesse du toque',0],
+  ['jeu','s2','Série 2 du groupe',1,0,2],['jeu','diffar','Faire la différence entre Angola et Regional',1,0,2],
+  ['jeu','repondre','Savoir répondre aux attaques',1,0,2],['jeu','ligne','Savoir jouer en ligne',1,0,2],
+  ['jeu','comprar','Comprar o jogo (acheter le jeu)',1,0,2],['jeu','enchainer',"Enchaîner question et réponse sans s'arrêter",1,0,2],
+  ['jeu','espace',"Rester dans le cercle et utiliser l'espace",1,0,2],
+  ['jeu','s3','Série 3 du groupe',3,0,5],['jeu','s4','Série 4 du groupe',3,0,5],['jeu','angola','Savoir jouer Angola',3,0,5],
+  ['jeu','entrees','Différencier les entrées dans la roda',3,0,5],['jeu','volta','Volta do mundo',3,0,5],
+  ['jeu','volumes','Savoir jouer en volumes',3,0,5],['jeu','cercle','Aider à maintenir le cercle',3,0,5],
+  ['jeu','bas','Jouer bas, proche du sol',3,0,5],['jeu','adapter','Adapter son jeu au partenaire',3,0,5],
+  ['jeu','deseq','Déséquilibrer sans faire tomber brutalement',3,0,5],
+  ['jeu','s5','Série 5 du groupe',6,0,7],['jeu','regional','Savoir jouer Regional',6,0,7],['jeu','fluide','Jeu fluide',6,0,7],
+  ['jeu','malicia','Malícia',6,0,7],['jeu','conduire',"Conduire le jeu d'un débutant",6,0,7],['jeu','contre','Contre-attaquer au bon moment',6,0,7],
+  ['jeu','sautes','Séries avec coups de pied sautés',8],['jeu','chamada','Chamada',8],
+  ['jeu','diriger','Diriger une roda : ordre des jeux, énergie, fin',8],['jeu','calmer','Calmer un jeu qui dérape',8],
   ['mus','coro','Répondre aux chœurs simples',0],
   ['mus','pandeiro','Pandeiro',1],['mus','agogo','Agogô / reco-reco',1],['mus','t_sbg','Toque São Bento Grande',1],
   ['mus','gunga','Berimbau gunga',2],['mus','atabaque','Atabaque',2],['mus','t_angola','Toque Angola',2],
@@ -53,7 +65,7 @@ const SKILLS = [
   ['contrib','transmission','Animer une partie du cours',0],
   ['contrib','events','Participer aux événements (France ou étranger)',0],
 ].map(([p,id,name,c,opt,c2])=>Object.assign({p,id,name,c,opt:!!opt},c2!=null?{c2}:{}));
-const REF_V=2; // version du référentiel par défaut (migration dans applyState)
+const REF_V=3; // version du référentiel par défaut (migration dans applyState)
 const DEFAULT_SKILLS = JSON.parse(JSON.stringify(SKILLS));
 const S = Object.fromEntries(SKILLS.map(s=>[s.id,s]));
 const LEVELS_C = ['Pas encore','Parfois','Souvent','Pilier'];
@@ -229,11 +241,11 @@ const LIB=[
   {k:'equil',p:'mouv',title:'Bananeira et équilibres (facultatif)',min:15,skills:['bananeira','banchao','au','aufech','auesq'],where:'tatami',opt:true},
   {k:'floreio',p:'mouv',title:'Macaco et floreios (facultatif)',min:15,skills:['macaco','au1in','au1out','queda','ponte'],where:'tatami',opt:true},
   {k:'chao',p:'mouv',title:'Jeu au sol et transitions',min:15,skills:['negativa','role','esq','delado','molla','rast','marchao','corta'],where:'tatami'},
-  {k:'combo',p:'jeu',title:'Combos à deux : attaque et esquive',min:20,skills:['esq','armada','queix','mlc','martelo','bencao','cab','rast'],where:'miroir'},
-  {k:'series',p:'jeu',title:'Séries du groupe',min:20,skills:['s1','s2','s3','s4'],where:'miroir'},
+  {k:'combo',p:'jeu',title:'Combos à deux : attaque et esquive',min:20,skills:['repondre','enchainer','esqsens','ligne','contre','esq','armada','queix','mlc','martelo','bencao','cab','rast'],where:'miroir'},
+  {k:'series',p:'jeu',title:'Séries du groupe',min:20,skills:['s1','s2','s3','s4','s5','sautes'],where:'miroir'},
   {k:'miroir',p:'mouv',title:'Technique au miroir : ginga et coups de pied',min:15,skills:['ginga','mlf','dentrofora','ponteira','bencao','queix','armada'],where:'miroir'},
-  {k:'roda',p:'jeu',title:'Roda',min:20,skills:['roda','palmas','regional','angola','coro'],where:'miroir'},
-  {k:'angola',p:'jeu',title:'Jogo de Angola : chamada et malícia',min:20,skills:['angola','chamada','malicia']},
+  {k:'roda',p:'jeu',title:'Roda',min:20,skills:['roda','palmas','entrees','volta','cercle','comprar','vitesse','coro'],where:'miroir'},
+  {k:'angola',p:'jeu',title:'Jogo de Angola : chamada et malícia',min:20,skills:['angola','diffar','bas','chamada','malicia']},
   {k:'coups',p:'mouv',title:'Coups de pied tournants',min:20,skills:['dentrofora','queix','mlc','martelo','cp1','cp2','armada']},
   {k:'esquivas',p:'mouv',title:'Ginga, esquivas et déplacements',min:15,skills:['ginga','esq','delado','doppio']},
   {k:'cult',p:'cult',title:'Culture : histoire, mestres, rituels',min:10,skills:['hist','mestres','rituels','port']},
@@ -317,15 +329,24 @@ function nextTraining(strictlyAfter){
   for(let k=strictlyAfter?1:0;k<=7;k++){const x=new Date(TODAY);x.setDate(d.getDate()+k);if(settings.days.includes(x.getDay()))return isoDay(x)}
   return TODAY_ISO;
 }
-/* Référentiel v2 (nov. 2026) : nouveaux mouvements par paliers et nouvelle contribution.
-   Les compétences ajoutées à la main sont gardées ; les niveaux notés suivent quand une compétence est fusionnée ou renommée. */
-const OLD_REF=['ginga','esq','cocor','negativa','mlf','au','bencao','armada','queix','role','martelo','mlc','cab','bananeira','rast','macaco',
-  'accueil','entraide','orga','instru','transmission','vie'];
+/* Mises à jour du référentiel par défaut. Les compétences ajoutées à la main sont gardées ;
+   les niveaux notés suivent quand une compétence garde son identifiant, est fusionnée ou renommée.
+   v2 (nov. 2026) : mouvements par paliers et nouvelle contribution. v3 (nov. 2026) : jeu et roda par paliers. */
+const REF_STEPS={
+  2:{pillars:['mouv','contrib'],old:['ginga','esq','cocor','negativa','mlf','au','bencao','armada','queix','role','martelo','mlc','cab','bananeira','rast','macaco',
+    'accueil','entraide','orga','instru','transmission','vie']},
+  3:{pillars:['jeu'],old:['palmas','roda','s1','regional','s2','angola','s3','chamada','s4','malicia']},
+};
 const REF_MAP={cocor:'esq',instru:'seance',vie:'events'};
-function migrateRef(people){
-  const keep=SKILLS.filter(s=>!((s.p==='mouv'||s.p==='contrib')&&OLD_REF.includes(s.id)));
-  const fresh=JSON.parse(JSON.stringify(DEFAULT_SKILLS)).filter(s=>s.p==='mouv'||s.p==='contrib');
-  SKILLS.splice(0,SKILLS.length,...fresh.filter(s=>s.p==='mouv'),...keep.filter(s=>!fresh.some(f=>f.id===s.id)),...fresh.filter(s=>s.p==='contrib'));
+function migrateRef(people,from){
+  const steps=Object.entries(REF_STEPS).filter(([v])=>+v>from).map(([,x])=>x);
+  const pills=[...new Set(steps.flatMap(x=>x.pillars))], old=new Set(steps.flatMap(x=>x.old));
+  const keep=SKILLS.filter(s=>!(pills.includes(s.p)&&old.has(s.id)));
+  const fresh=JSON.parse(JSON.stringify(DEFAULT_SKILLS)).filter(s=>pills.includes(s.p));
+  const rest=keep.filter(s=>!fresh.some(f=>f.id===s.id));
+  const ordered=PILLARS.flatMap(p=>[...fresh.filter(s=>s.p===p.id),...rest.filter(s=>s.p===p.id)]);
+  SKILLS.splice(0,SKILLS.length,...ordered,...rest.filter(s=>!P[s.p]));
+  if(from>=2) return;
   people.forEach(x=>{
     const lv=x.levels||{};
     Object.entries(REF_MAP).forEach(([a,b])=>{ if(lv[a]>(lv[b]||0)){ lv[b]=lv[a]; if(x.since&&x.since[a]) x.since[b]=x.since[a]; } delete lv[a]; if(x.since) delete x.since[a]; });
@@ -339,7 +360,7 @@ function applyState(st){
   sessions.splice(0,sessions.length,...(st.sessions||[]));
   SKILLS.splice(0,SKILLS.length,...(st.skills&&st.skills.length?st.skills:JSON.parse(JSON.stringify(DEFAULT_SKILLS))));
   const old=st.settings||{};
-  if(st.skills&&st.skills.length&&(old.refV||1)<REF_V) migrateRef([...(st.students||[]),...(st.archived||[])]);
+  if(st.skills&&st.skills.length&&(old.refV||1)<REF_V) migrateRef([...(st.students||[]),...(st.archived||[])],old.refV||1);
   Object.keys(S).forEach(k=>delete S[k]); SKILLS.forEach(s=>S[s.id]=s);
   [...students,...archived].forEach(x=>{x.levels=x.levels||{};x.since=x.since||{};x.lvlHist=x.lvlHist||[];x.contribs=x.contribs||[];x.hist=x.hist||[];SKILLS.forEach(s=>{if(x.levels[s.id]==null)x.levels[s.id]=0})});
   settings=Object.assign({days:[1,3],time:'19:30',lastExport:null},old,{refV:REF_V});
