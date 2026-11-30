@@ -1,7 +1,7 @@
 /* Rueda de Sol — suivi des élèves. Une seule page, rendue en JS sans dépendance. */
 'use strict';
 /* ---------- Référentiels ---------- */
-const APP_VERSION='1.10.0';
+const APP_VERSION='1.11.0';
 const SCRIPT_BASE=document.currentScript?document.currentScript.src:location.href;
 const TODAY = new Date(); TODAY.setHours(12,0,0,0);
 const isoDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -17,6 +17,24 @@ const PILLARS = [
 const SPILL = PILLARS.filter(p=>p.session!==false); // piliers travaillés en séance
 const P = Object.fromEntries(PILLARS.map(p=>[p.id,p]));
 const LEVELS = ['Découverte','En cours','Acquis','Maîtrisé'];
+/* Physique : un exercice par ligne, un objectif par palier (débutants-blanche, rouge-orange, jaune-verte, bleue-indigo, violette).
+   Chaque objectif est une compétence ; facultatif à partir de la rouge. */
+const PHYS_TIERS=[[0,1],[2,3],[4,5],[6,7],[8,8]];
+const PHYS_EX=[
+  ['pomp','Pompes',['5 sur les genoux','10 classiques','20 classiques','30 classiques','5 en appui renversé contre un mur']],
+  ['abdo','Abdos (crunchs)',['10','20','30','40','50']],
+  ['relev','Relevés de jambes',['5, allongé','10, allongé','15, allongé','20, allongé','10 suspendu à une barre']],
+  ['gain','Gainage, planche',['20 s','40 s','1 min','1 min 30','2 min']],
+  ['lat','Gainage latéral',['15 s par côté','30 s par côté','45 s par côté','1 min par côté','1 min 15 par côté']],
+  ['squat','Squats',['10','20','30','20 sautés','30 sautés']],
+  ['genoux','Montées de genoux rapides',['20 s','30 s','45 s','1 min','1 min 30']],
+  ['gingac',"Ginga sans s'arrêter",['2 min','4 min','6 min','8 min','10 min']],
+  ['assis','Souplesse, assis jambes tendues',['mains aux tibias','mains aux chevilles','mains aux pieds','poitrine vers les genoux','poitrine sur les jambes']],
+  ['ecart','Souplesse, écart facial',['90°','110°','130°','150°','grand écart ou presque']],
+  ['avant','Souplesse, grand écart avant',['fente basse, genou au sol','mains au sol, bassin à 40 cm','bassin à 25 cm','bassin à 10 cm','grand écart ou presque']],
+];
+const PHYS_ROWS=PHYS_EX.flatMap(([k,n,v])=>v.map((x,i)=>['phys',k+PHYS_TIERS[i][0],n+' : '+x,PHYS_TIERS[i][0],i>0?1:0,PHYS_TIERS[i][1]]));
+const physIds=keys=>keys.flatMap(k=>PHYS_TIERS.map(t=>k+t[0]));
 const SKILLS = [
   // c = corde pendant laquelle on travaille la compétence (0 = débutant sans corde, 1 = corde blanche…)
   // Mouvements par paliers de deux cordes : c = première corde du palier, c2 = dernière. Facultatifs à partir de la rouge.
@@ -73,7 +91,7 @@ const SKILLS = [
   ['cult','aujourdhui',"Connaître la capoeira aujourd'hui : patrimoine de l'UNESCO, grands groupes, pratique au Brésil",6,0,7],
   ['cult','raconter',"Raconter l'histoire de la capoeira aux élèves",8],['cult','valeurs','Expliquer les valeurs et la philosophie du groupe',8],
   ['cult','invite','Accueillir un mestre invité selon les usages',8],
-  ['phys','soupl','Souplesse',0],['phys','gainage','Gainage',0],['phys','cardio','Endurance',1],
+  ...PHYS_ROWS,
   // Contribution au groupe : valable à tous les niveaux
   ['contrib','accueil','Accueillir et héberger les visiteurs',0],
   ['contrib','anim','Animer la vie du groupe (verres, activités en dehors des entraînements)',0],
@@ -83,7 +101,7 @@ const SKILLS = [
   ['contrib','transmission','Animer une partie du cours',0],
   ['contrib','events','Participer aux événements (France ou étranger)',0],
 ].map(([p,id,name,c,opt,c2])=>Object.assign({p,id,name,c,opt:!!opt},c2!=null?{c2}:{}));
-const REF_V=5; // version du référentiel par défaut (migration dans applyState)
+const REF_V=6; // version du référentiel par défaut (migration dans applyState)
 const DEFAULT_SKILLS = JSON.parse(JSON.stringify(SKILLS));
 const S = Object.fromEntries(SKILLS.map(s=>[s.id,s]));
 const LEVELS_C = ['Pas encore','Parfois','Souvent','Pilier'];
@@ -250,9 +268,9 @@ const FOCUS={
   tatami:{name:'Tatami',long:'Tatami : acrobaties et jeu au sol',must:['acro']},
   miroir:{name:'Miroir et parquet',long:'Miroir et parquet : combos à deux, séries et roda',must:['combo','series','roda']},
 };
-const WARM={k:'warm',p:'phys',title:'Échauffement et renforcement musculaire',min:20,skills:['cardio','gainage','soupl'],fixed:'start'};
+const WARM={k:'warm',p:'phys',title:'Échauffement et renforcement musculaire',min:20,skills:physIds(['gain','abdo','pomp','genoux','gingac','lat','squat','relev']),fixed:'start'};
 const MUSIC={k:'mus',p:'mus',title:'Musique',min:30,skills:[],fixed:'end'};
-const CLOSE={k:'close',p:'phys',title:'Salutation finale et étirements',min:10,skills:['soupl'],fixed:'close'};
+const CLOSE={k:'close',p:'phys',title:'Salutation finale et étirements',min:10,skills:physIds(['assis','ecart','avant']),fixed:'close'};
 const FIXED_LABEL={start:'Début de séance',end:'Après le cours',close:'Fin de séance'};
 const LIB=[
   {k:'acro',p:'mouv',title:'Acrobaties au sol : aú, rolê, negativa',min:20,skills:['au','role','negativa'],where:'tatami'},
@@ -267,7 +285,7 @@ const LIB=[
   {k:'coups',p:'mouv',title:'Coups de pied tournants',min:20,skills:['dentrofora','queix','mlc','martelo','cp1','cp2','armada']},
   {k:'esquivas',p:'mouv',title:'Ginga, esquivas et déplacements',min:15,skills:['ginga','esq','delado','doppio']},
   {k:'cult',p:'cult',title:'Culture : histoire, mestres, rituels',min:10,skills:['origines','hist','mestres','mestresasso','montanha','rituels','trad','motsroda','styles','port']},
-  {k:'soupl',p:'phys',title:'Souplesse et étirements',min:10,skills:['soupl']},
+  {k:'soupl',p:'phys',title:'Souplesse et étirements',min:10,skills:physIds(['assis','ecart','avant'])},
   {k:'libre',p:'mouv',title:'Bloc libre',min:15,skills:[]},
 ];
 const LIBK=Object.fromEntries([WARM,MUSIC,CLOSE,...LIB].map(b=>[b.k,b]));
@@ -350,7 +368,8 @@ function nextTraining(strictlyAfter){
 /* Mises à jour du référentiel par défaut. Les compétences ajoutées à la main sont gardées ;
    les niveaux notés suivent quand une compétence garde son identifiant, est fusionnée ou renommée.
    v2 (nov. 2026) : mouvements par paliers et nouvelle contribution. v3 (nov. 2026) : jeu et roda par paliers.
-   v4 (déc. 2026) : musique par paliers. v5 (déc. 2026) : culture par paliers. */
+   v4 (déc. 2026) : musique par paliers. v5 (déc. 2026) : culture par paliers.
+   v6 (déc. 2026) : physique, un objectif chiffré par palier. */
 const REF_STEPS={
   2:{pillars:['mouv','contrib'],old:['ginga','esq','cocor','negativa','mlf','au','bencao','armada','queix','role','martelo','mlc','cab','bananeira','rast','macaco',
     'accueil','entraide','orga','instru','transmission','vie'],map:{cocor:'esq',instru:'seance',vie:'events'}},
@@ -358,6 +377,7 @@ const REF_STEPS={
   4:{pillars:['mus'],old:['coro','pandeiro','agogo','t_sbg','gunga','atabaque','t_angola','medio','t_benguela','corridos','viola','t_iuna','ladainha'],
     map:{t_angola:'t_angben',t_benguela:'t_angben',gunga:'berimbaus',medio:'berimbaus',viola:'berimbaus'}},
   5:{pillars:['cult'],old:['salut','port','hist','mestres','rituels','trad']},
+  6:{pillars:['phys'],old:['soupl','gainage','cardio'],map:{soupl:'assis0',gainage:'gain0',cardio:'gingac0'}},
 };
 function migrateRef(people,from){
   const steps=Object.entries(REF_STEPS).filter(([v])=>+v>from).map(([,x])=>x);
