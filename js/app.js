@@ -1,7 +1,7 @@
 /* Rueda de Sol — suivi des élèves. Une seule page, rendue en JS sans dépendance. */
 'use strict';
 /* ---------- Référentiels ---------- */
-const APP_VERSION='1.11.0';
+const APP_VERSION='1.11.1';
 const SCRIPT_BASE=document.currentScript?document.currentScript.src:location.href;
 const TODAY = new Date(); TODAY.setHours(12,0,0,0);
 const isoDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -607,7 +607,7 @@ function radar(st){
 let heroOpen=true;
 let refOpen=new Set(['p-contrib']);
 document.addEventListener('toggle',e=>{const t=e.target;if(t.id==='hero-acc')heroOpen=t.open;const k=t.dataset&&t.dataset.k;if(k)t.open?refOpen.add(k):refOpen.delete(k)},true);
-let view={name:'home'}; let tab='home'; let filter=''; let skillsTab='ref'; let refBy='bloc';
+let view={name:'home'}; let tab='home'; let filter=''; let skillsTab='ref';
 function focusKey(el){
   if(!el||el===document.body||!el.closest||!el.closest('#view,#tabs')) return null;
   if(el.tagName==='H1') return '#view h1';
@@ -899,15 +899,18 @@ function tierLabel(c,c2){const n=i=>CORDAS[i].name.toLowerCase();
   return c===0?`Débutants et corde ${n(c2)}`:`Cordes ${n(c)} et ${n(c2)}`;}
 function skillsPage(){
   const seg=`<div class="seg" role="group" aria-label="Affichage"><button aria-pressed="${skillsTab==='ref'}" class="${skillsTab==='ref'?'on':''}" data-act="seg" data-v="ref">Référentiel</button><button aria-pressed="${skillsTab==='cordas'}" class="${skillsTab==='cordas'?'on':''}" data-act="seg" data-v="cordas">Cordes</button></div>`;
-  if(skillsTab==='ref') return `<h1>Compétences</h1>${seg}
-    <p class="muted" style="margin:0;font-size:0.875rem">${refBy==='bloc'?'Rangées par bloc, puis par palier de cordes.':'Ce que chaque corde travaille ; un palier de deux cordes apparaît dans les deux. La contribution vaut pour tous les niveaux.'} Les compétences servent de repère et ne bloquent pas le passage. Touche une compétence pour la renommer, la déplacer ou la supprimer. La barre montre la part des élèves concernés au niveau « Acquis » (« Souvent » pour la contribution).</p>
-    <div class="seg" role="group" aria-label="Ranger par"><button aria-pressed="${refBy==='bloc'}" class="${refBy==='bloc'?'on':''}" data-act="refby" data-v="bloc">Par bloc</button><button aria-pressed="${refBy==='corde'}" class="${refBy==='corde'?'on':''}" data-act="refby" data-v="corde">Par corde</button></div>
+  const refBy=skillsTab==='ref'?'bloc':'corde';
+  return `<h1>Compétences</h1>${seg}
+    <p class="muted" style="margin:0;font-size:0.875rem">${refBy==='bloc'?'Rangées par bloc, puis par palier de cordes.':'Ce que chaque corde travaille, et qui peut passer à la suivante (au moins 1 an dans sa corde). Un palier de deux cordes apparaît dans les deux ; la contribution vaut pour tous les niveaux.'} Les compétences servent de repère et ne bloquent pas le passage. Touche une compétence pour la renommer, la déplacer ou la supprimer. La barre montre la part des élèves concernés au niveau « Acquis » (« Souvent » pour la contribution).</p>
     ${refBy==='corde'?CORDAS.slice(0,9).map((k,i)=>{const sk=SKILLS.filter(s=>s.p!=='contrib'&&s.c<=i&&i<=(s.c2??s.c));const concern=students.filter(st=>st.corda>=i);
-      return `<details class="card lvl" data-k="c${i}"${refOpen.has('c'+i)?' open':''}><summary class="row"><span class="row grow" style="gap:10px;flex:1;min-width:0">${cordaEl(i)}<span class="stack" style="gap:0"><b>${i===0?'Débutants':'Corde '+k.name.toLowerCase()}</b><span class="muted" style="font-size:0.8125rem">${i===0?'Sans corde, vers la blanche':'Vers la corde '+CORDAS[i+1].name.toLowerCase()}</span></span></span><span class="muted num" style="font-size:0.8125rem">${sk.length} compétence${sk.length>1?'s':''}</span></summary>
+      const now=students.filter(s=>s.corda===i), ready=now.filter(s=>readiness(s)?.eligible);
+      return `<details class="card lvl" data-k="c${i}"${refOpen.has('c'+i)?' open':''}><summary class="row"><span class="row grow" style="gap:10px;flex:1;min-width:0">${cordaEl(i)}<span class="stack" style="gap:0"><b>${i===0?'Débutants':'Corde '+k.name.toLowerCase()}</b><span class="muted" style="font-size:0.8125rem">${now.length?now.length+' élève'+(now.length>1?'s':'')+' · ':''}${sk.length} compétence${sk.length>1?'s':''}</span></span></span>${ready.length?'<span class="pill ok">Possible</span>':''}</summary>
+      <span class="muted" style="font-size:0.8125rem">${i<8?`Vers la corde ${CORDAS[i+1].name.toLowerCase()} : au moins 1 an ${i===0?'de pratique':'en corde '+k.name.toLowerCase()}. Repères : référentiel, contribution, présence.`:'Passage suivant : décision du mestre.'}</span>
+      ${ready.length?`<span style="font-size:0.8125rem"><span class="pill ok">Possible</span> ${ready.map(s=>esc(s.apelido)).join(', ')}</span>`:''}
       ${SPILL.filter(p=>sk.some(s=>s.p===p.id)).map(p=>{const ps=sk.filter(s=>s.p===p.id);const t=ps[0];return `<div class="stack" style="gap:0"><span class="eyebrow row" style="gap:6px;padding-top:6px"><i class="dot" style="background:${p.color}"></i>${p.name}${(t.c2??t.c)>t.c?' · '+tierLabel(t.c,t.c2).toLowerCase():''}</span>${ps.map(s=>{const n=concern.filter(st=>st.levels[s.id]>=2).length;return `<div class="skillrow"><button class="skbtn" data-act="skedit" data-id="${s.id}">${esc(s.name)}${s.opt?' <span class="pill warn" style="font-size:0.75rem">Facultatif</span>':''}<span class="pen" aria-hidden="true">✎</span></button><div class="progress" style="width:70px;flex:none"><span style="width:${concern.length?100*n/concern.length:0}%;background:${p.color}"></span></div><span class="muted num" style="font-size:0.8125rem;min-width:2.75rem;text-align:right;white-space:nowrap">${n}/${concern.length}</span></div>`}).join('')}</div>`}).join('')}
       ${sk.length?'':'<span class="muted" style="font-size:0.8125rem">Aucune compétence pour l\'instant.</span>'}
       <button class="btn ghost" style="align-self:flex-start" data-act="skedit" data-c="${i}">+ Ajouter à cette corde</button>
-      </details>`}).join(''):[P.contrib,...SPILL].map(p=>{const sk=SKILLS.filter(s=>s.p===p.id);const contrib=p.id==='contrib';
+      </details>`}).join('')+`<div class="list" style="padding:0 14px"><div class="ladder">${CORDAS.slice(9).map((c,j)=>{const now=students.filter(s=>s.corda===j+9);return `<div class="rung"><div style="padding-top:6px">${cordaEl(j+9)}</div><div class="grow stack" style="gap:4px"><div class="row between"><b>${c.name} <span class="muted" style="font-weight:500">· ${c.sub}</span></b><span class="muted num" style="font-size:0.8125rem">${now.length?now.length+' élève'+(now.length>1?'s':''):''}</span></div><span class="muted" style="font-size:0.8125rem">Décision du mestre</span></div></div>`}).join('')}</div></div>`:[P.contrib,...SPILL].map(p=>{const sk=SKILLS.filter(s=>s.p===p.id);const contrib=p.id==='contrib';
       const tiers=[];sk.forEach(s=>{const key=contrib?'all':s.c+'-'+(s.c2??s.c);let t=tiers.find(x=>x.key===key);if(!t)tiers.push(t={key,c:s.c,c2:s.c2??s.c,sk:[]});t.sk.push(s)});
       tiers.sort((a,b)=>a.c-b.c||a.c2-b.c2);
       return `<details class="card lvl" data-k="p-${p.id}"${refOpen.has('p-'+p.id)?' open':''}><summary class="row"><span class="row" style="gap:10px;flex:1;min-width:0"><i class="dot" style="background:${p.color};width:12px;height:12px"></i><span class="stack" style="gap:0"><b>${contrib?'Contribution au groupe':p.name}</b>${contrib?'<span class="muted" style="font-size:0.8125rem">Tous niveaux, compte autant que la technique</span>':''}</span></span><span class="muted num" style="font-size:0.8125rem">${sk.length} compétence${sk.length>1?'s':''}</span></summary>
@@ -917,14 +920,6 @@ function skillsPage(){
       <button class="btn ghost" style="align-self:flex-start" data-act="skedit" data-p="${p.id}">+ Ajouter ${contrib?'une contribution':'une compétence'}</button>
       </details>`}).join('')}
     <button class="btn" data-act="skedit">+ Nouvelle compétence</button>`;
-  return `<h1>Compétences</h1>${seg}
-  <div class="list" style="padding:0 14px"><div class="ladder">${CORDAS.map((c,i)=>{const now=students.filter(s=>s.corda===i);const cr=STEPS[i];
-    const ready=students.filter(s=>s.corda===i-1&&readiness(s)?.eligible);
-    return `<div class="rung"><div style="padding-top:6px">${cordaEl(i)}</div><div class="grow stack" style="gap:4px">
-      <div class="row between"><b>${c.name}${c.sub?` <span class="muted" style="font-weight:500">· ${c.sub}</span>`:''}</b><span class="muted num" style="font-size:0.8125rem">${now.length?now.length+' élève'+(now.length>1?'s':''):''}</span></div>
-      ${cr?`<span class="muted" style="font-size:0.8125rem">Au moins 1 an ${i===1?'de pratique':'en corde '+CORDAS[i-1].name.toLowerCase()}. Repères : référentiel, contribution, présence.</span>`:i===0?'<span class="muted" style="font-size:0.8125rem">À l\'arrivée</span>':i>=8?'<span class="muted" style="font-size:0.8125rem">Décision du mestre</span>':'<span class="muted" style="font-size:0.8125rem">Critères à définir</span>'}
-      ${ready.length?`<span style="font-size:0.8125rem"><span class="pill ok">Possible</span> ${ready.map(s=>esc(s.apelido)).join(', ')}</span>`:''}
-    </div></div>`}).join('')}</div></div>`;
 }
 
 function studentSheet(id){
@@ -1046,7 +1041,6 @@ document.addEventListener('click',e=>{
     case 'valid':{const s=sess(d.id);const was=s.done;s.present=[...appelSel];s.done=true;appelSel=null;if(was){toast(`Appel corrigé : ${s.present.length} présents`);draft=null;go('sessions');break}toast(`${s.present.length} présences enregistrées`);draft=null;go(s.date===TODAY_ISO?'home':'sessions');break}
     case 'evaldone': toast('Niveaux mis à jour'); go('home'); break;
     case 'seg': skillsTab=d.v; render(); break;
-    case 'refby': refBy=d.v; render(); break;
     case 'skedit': skillSheet(d.id,{p:d.p,c:d.c}); break;
     case 'skdel':{
       if(!d.step){t.dataset.step='1';t.textContent='Confirmer la suppression';t.classList.remove('ghost');t.classList.add('danger');break}
